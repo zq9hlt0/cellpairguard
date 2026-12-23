@@ -1,0 +1,8 @@
+[
+  {"key":["north","001"],"field":"status"},
+  {"key":["north","002"],"field":"quantity"},
+  {"key":["south","001"],"field":"quantity"},
+  {"key":["south","002"],"field":"status"},
+  {"key":["south","003"],"field":"quantity"},
+  {"key":["west","001"],"field":"status"}
+]

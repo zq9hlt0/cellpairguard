@@ -1,0 +1,7 @@
+site,asset,status,quantity,note
+north,001,unconfirmed,3,synthetic row
+north,002,in service,2,unrelated new note
+south,001,in service,4,synthetic row
+south,002,unknown,0,synthetic row
+south,003,unknown,5,synthetic row
+west,001,pending,1,synthetic row

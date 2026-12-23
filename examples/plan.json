@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "key_columns": [
+    "site",
+    "asset"
+  ],
+  "cells": [
+    {
+      "key": [
+        "north",
+        "001"
+      ],
+      "field": "status",
+      "before": "unconfirmed"
+    },
+    {
+      "key": [
+        "north",
+        "002"
+      ],
+      "field": "quantity",
+      "before": "2"
+    },
+    {
+      "key": [
+        "south",
+        "001"
+      ],
+      "field": "quantity",
+      "before": "4"
+    },
+    {
+      "key": [
+        "south",
+        "002"
+      ],
+      "field": "status",
+      "before": "unknown"
+    },
+    {
+      "key": [
+        "south",
+        "003"
+      ],
+      "field": "quantity",
+      "before": "4"
+    },
+    {
+      "key": [
+        "west",
+        "001"
+      ],
+      "field": "status",
+      "before": "pending"
+    }
+  ],
+  "plan_id": "cellpairguard-v1:07e1bc639ff1e68fc57dc30c1fb471a69a6edf65245d753d2fba700bb9589d77"
+}

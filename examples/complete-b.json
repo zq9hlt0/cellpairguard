@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "plan_id": "cellpairguard-v1:07e1bc639ff1e68fc57dc30c1fb471a69a6edf65245d753d2fba700bb9589d77",
+  "reviewer": "reviewer-b",
+  "votes": [
+    {
+      "key": [
+        "north",
+        "001"
+      ],
+      "field": "status",
+      "verdict": "SET",
+      "value": "in service",
+      "evidence": "invented record 1, reviewer 2"
+    },
+    {
+      "key": [
+        "north",
+        "002"
+      ],
+      "field": "quantity",
+      "verdict": "KEEP"
+    },
+    {
+      "key": [
+        "south",
+        "001"
+      ],
+      "field": "quantity",
+      "verdict": "KEEP"
+    },
+    {
+      "key": [
+        "south",
+        "002"
+      ],
+      "field": "status",
+      "verdict": "KEEP"
+    },
+    {
+      "key": [
+        "south",
+        "003"
+      ],
+      "field": "quantity",
+      "verdict": "KEEP"
+    },
+    {
+      "key": [
+        "west",
+        "001"
+      ],
+      "field": "status",
+      "verdict": "KEEP"
+    }
+  ]
+}

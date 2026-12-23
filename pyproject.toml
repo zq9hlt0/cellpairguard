@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cellpairguard"
+version = "0.1.0"
+requires-python = ">=3.10"
+description = "Check prospective two-reviewer CSV cell decisions and derive agreed changes offline"
+readme = "README.md"
+
+[project.scripts]
+cellpairguard = "cellpairguard.cli:cli"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
