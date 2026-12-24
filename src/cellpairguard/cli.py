@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 
-from .core import derive_rows, freeze, key_columns, reconcile, start_packet, validate_plan
+from .core import derive_rows, freeze, key_columns, reconcile, remaining_scope, start_packet, validate_plan
 from .formats import InputError, load_json, read_csv, write_csv, write_json
 
 
@@ -22,6 +22,7 @@ def _parser():
     packet.add_argument('--output', type=Path, required=True)
     for name, help_text in (
         ('check', 'Compare the two review packets against the current CSV.'),
+        ('remaining', 'Write the unresolved targets as a scope file for a later freeze.'),
         ('apply', 'Derive a new CSV from exact agreed changes.'),
     ):
         sub = commands.add_parser(name, help=help_text)
@@ -29,7 +30,7 @@ def _parser():
         sub.add_argument('plan', type=Path)
         sub.add_argument('first_review', type=Path)
         sub.add_argument('second_review', type=Path)
-        sub.add_argument('--output', type=Path, required=name == 'apply')
+        sub.add_argument('--output', type=Path, required=name != 'check')
         if name == 'apply':
             sub.add_argument('--allow-partial', action='store_true',
                              help='Write only eligible changes and return 1 if cells remain unresolved.')
@@ -65,6 +66,8 @@ def main(argv=None):
                 write_json(args.output, result.report)
             else:
                 _print_report(result.report)
+        elif args.command == 'remaining':
+            write_json(args.output, remaining_scope(result))
         elif not code or args.allow_partial:
             write_csv(args.output, table.headers, derive_rows(table, result))
         else:

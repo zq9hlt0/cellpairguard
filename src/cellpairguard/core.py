@@ -161,6 +161,16 @@ class Reconciliation:
     updates: Dict[int, Dict[int, str]]
 
 
+def _resolved(outcome):
+    return outcome['decision'] in _READY and outcome['precondition'] == 'MATCH'
+
+
+def remaining_scope(result: Reconciliation) -> List[dict]:
+    """Project every unresolved target into the scope format consumed by freeze."""
+    return [{'key': list(outcome['key']), 'field': outcome['field']}
+            for outcome in result.report['cells'] if not _resolved(outcome)]
+
+
 def reconcile(table: Table, plan, review_a, review_b) -> Reconciliation:
     keys, cells = validate_plan(plan)
     a_label, a = _votes(review_a, plan['plan_id'], cells, keys)
@@ -193,7 +203,7 @@ def reconcile(table: Table, plan, review_a, review_b) -> Reconciliation:
                          'first_vote': left.verdict if left is not None else None,
                          'second_vote': right.verdict if right is not None else None,
                          'decision': decision, 'precondition': precondition})
-    blocked = sum(o['decision'] not in _READY or o['precondition'] != 'MATCH' for o in outcomes)
+    blocked = sum(not _resolved(outcome) for outcome in outcomes)
     return Reconciliation({
         'schema_version': 1, 'plan_id': plan['plan_id'],
         'status': 'COMPLETE' if not blocked else 'UNRESOLVED',

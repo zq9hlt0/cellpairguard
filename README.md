@@ -41,7 +41,7 @@ cellpairguard apply examples/original.csv "$out/plan.json" \
 
 1. Create a scope JSON array, for example `[{"key":["north","001"],"field":"status"}]`. Each key lists its CSV values in the same order as the repeated `--key` options. Keep the resulting plan unchanged. It contains the exact text originally seen in each planned cell.
 2. Run `start` once per reviewer. Give each reviewer the same plan and their own packet. Each adds at most one vote per planned cell to `votes`. Keys and cell values are strings, including `"001"`, `"0"`, or `""`. Use exact case and spacing.
-3. Run `check` on the current CSV and reviewed packets. Save the report with `--output` or read it on standard output. Then run `apply` with a new output path. If you pass `--allow-partial`, track unresolved cells separately; the tool does not make an updated recovery plan from a partial output.
+3. Run `check` on the current CSV and reviewed packets. Save the report with `--output` or read it on standard output. Then run `apply` with a new output path. If you pass `--allow-partial`, use `remaining` on the **same current snapshot** for the exact targets that still need review. Do not compute the remaining scope from the partial output: the edits just written there will look stale against the old plan.
 
 Votes for three different cells might look like this:
 
@@ -65,10 +65,23 @@ SET needs a nonblank evidence label. Evidence is recorded, not verified. KEEP an
 
 A separate precondition is `MATCH`, `STALE_VALUE`, or `TARGET_MISSING`. Only `AGREED_SET` plus `MATCH` can change a cell. Two agreeing KEEP votes still need `MATCH` for the report to be complete. Reports omit original and proposed cell values and evidence labels, but contain row keys, column names, and reviewer labels.
 
+## Carry unfinished cells into a new review
+
+Use the same input snapshot, plan and packets you used for `check` or `apply`. This command writes only unresolved row keys and column names to a new file:
+
+```sh
+cellpairguard remaining examples/current.csv "$out/plan.json" \
+    examples/review-a.json examples/review-b.json --output "$out/remaining.json"
+```
+
+It exits 1 and writes the four unresolved targets from the example above. It includes disagreements, omitted or unsure votes, stale values, and targets whose row or column is missing. It never silently drops a missing target. Resolve or restore missing targets before using the scope; otherwise `freeze` refuses it.
+
+Use the saved scope with `freeze` on the next stable snapshot (the partial CSV, if you applied eligible edits) and the same `--key` options. Inspect the new plan and start two blank packets so both reviews use the new snapshot. No votes, evidence, old values, or reviewer labels are copied. If all cells are resolved, `remaining` writes `[]` and exits 0; there is nothing to freeze. Scope files still contain row keys and column names and may be sensitive.
+
 ## Exit codes and limits
 
-- **0:** command succeeded and, for `check`/`apply`, all planned cells are resolved against the current CSV.
-- **1:** unresolved cells. `check` emits the report; `apply` writes nothing unless `--allow-partial` was passed.
+- **0:** successful `freeze` or `start`; for `check`, `apply`, and `remaining`, all planned cells are resolved against the current CSV.
+- **1:** unresolved cells. `check` emits the report, `remaining` writes the unresolved scope, and `apply` writes nothing unless `--allow-partial` was passed.
 - **2:** invalid inputs, usage, or an I/O failure; input files and pre-existing outputs are not edited. A failed stream cannot promise a complete report on standard output. Prefer `--output` for a saved report.
 
 Only UTF-8, comma-separated CSV with a header is supported. Header names must be unique and every row must have the same width and a unique nonempty key. You cannot edit key columns. The program loads the CSV and packets into memory. It preserves current column and row order and unscoped cell text, not the original BOM, quoting, line endings or exact bytes. It never executes spreadsheet formulas or changes their text. Don't open untrusted CSV output in a spreadsheet that treats cell content as executable formulas. File output is a new, fully written file on a hard-link-capable filesystem. Existing paths are never replaced. No whole-file or concurrent-writer guarantee is made about the input: use a stable current CSV snapshot, and use the separate output rather than asking reviewers to edit a live file in place.
