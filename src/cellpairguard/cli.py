@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 from .core import derive_rows, freeze, key_columns, reconcile, start_packet, validate_plan
-from .formats import InputError, load_json, read_csv, write_csv, write_json
+from .formats import InputError, load_json, naming, read_csv, write_csv, write_json
 
 
 def _parser():
@@ -49,16 +49,23 @@ def main(argv=None):
         if args.command == 'freeze':
             keys = key_columns(args.keys)
             table = read_csv(args.table, keys)
-            write_json(args.output, freeze(table, keys, load_json(args.scope)))
+            scope = load_json(args.scope)
+            with naming(args.scope):
+                plan = freeze(table, keys, scope)
+            write_json(args.output, plan)
             return 0
         plan = load_json(args.plan)
         if args.command == 'start':
+            with naming(args.plan):
+                validate_plan(plan)
             write_json(args.output, start_packet(plan, args.reviewer))
             return 0
-        keys, _ = validate_plan(plan)
+        with naming(args.plan):
+            keys, _ = validate_plan(plan)
         table = read_csv(args.table, keys)
         review_a, review_b = load_json(args.first_review), load_json(args.second_review)
-        result = reconcile(table, plan, review_a, review_b)
+        result = reconcile(table, plan, review_a, review_b,
+                           names=(args.first_review, args.second_review))
         code = 0 if result.report['status'] == 'COMPLETE' else 1
         if args.command == 'check':
             if args.output is not None:

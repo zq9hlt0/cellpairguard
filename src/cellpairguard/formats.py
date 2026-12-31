@@ -16,6 +16,27 @@ class InputError(ValueError):
 
 
 @contextmanager
+def naming(path):
+    """Say which input an error came from, without quoting any of its contents."""
+    try:
+        yield
+    except InputError as error:
+        raise InputError(f'{path}: {error}') from error
+    except FileNotFoundError as error:
+        raise InputError(f'{path}: file not found') from error
+    except OSError as error:
+        raise InputError(f'{path}: cannot read ({error.strerror or "I/O error"})') from error
+    except UnicodeError as error:
+        raise InputError(f'{path}: not valid UTF-8') from error
+    except json.JSONDecodeError as error:
+        raise InputError(f'{path}: invalid JSON at line {error.lineno} column {error.colno}') from error
+    except RecursionError as error:
+        raise InputError(f'{path}: JSON is nested too deeply') from error
+    except ValueError as error:
+        raise InputError(f'{path}: cannot parse a value (a number may be too long)') from error
+
+
+@contextmanager
 def _regular_text(path: Path, *, newline=None):
     def opener(name, flags):
         return os.open(name, flags | getattr(os, 'O_NONBLOCK', 0))
@@ -40,11 +61,8 @@ def _reject_constant(_):
 
 
 def load_json(path: Path):
-    try:
-        with _regular_text(path) as stream:
-            return json.load(stream, object_pairs_hook=_unique, parse_constant=_reject_constant)
-    except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as error:
-        raise InputError('cannot read a UTF-8 JSON input') from error
+    with naming(path), _regular_text(path) as stream:
+        return json.load(stream, object_pairs_hook=_unique, parse_constant=_reject_constant)
 
 
 @dataclass
@@ -56,7 +74,7 @@ class Table:
 
 
 def read_csv(path: Path, keys: List[str]) -> Table:
-    with _regular_text(path, newline='') as stream:
+    with naming(path), _regular_text(path, newline='') as stream:
         try:
             reader = csv.reader(stream, strict=True)
             headers = next(reader, None)

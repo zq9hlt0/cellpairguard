@@ -328,3 +328,41 @@ def test_readme_demo_exact_outcomes(tmp_path):
     assert complete.returncode == 0, complete.stderr
     assert read_csv(tmp_path / 'complete.csv', ['site', 'asset']).rows[4][3] == '4'
     assert [p.read_bytes() for p in (original, current)] == inputs
+
+
+@pytest.mark.parametrize('content, expected', [
+    (b'{\n "a": 1,\n}', 'invalid JSON at line '),
+    (b'\xff', 'not valid UTF-8'),
+    (b'[' * 100_000, 'nested too deeply'),
+    (b'1' * 10_000, 'bad.json: '),
+    (None, 'file not found'),
+])
+def test_unreadable_review_names_the_file(setup, tmp_path, content, expected):
+    data, *_, plan = setup
+    _json(tmp_path / 'plan.json', plan)
+    _json(tmp_path / 'good.json', _packet(plan, 'alex'))
+    bad = tmp_path / 'bad.json'
+    if content is not None:
+        bad.write_bytes(content)
+    proc = subprocess.run([sys.executable, '-m', 'cellpairguard', 'check', str(data),
+                           str(tmp_path / 'plan.json'), str(tmp_path / 'good.json'), str(bad)],
+                          capture_output=True, text=True)
+    assert proc.returncode == 2 and not proc.stdout
+    assert str(bad) in proc.stderr and 'good.json' not in proc.stderr
+    assert 'Traceback' not in proc.stderr
+    if content != b'1' * 10_000:
+        assert expected in proc.stderr
+
+
+def test_bad_vote_and_scope_errors_give_position_without_cell_values(setup):
+    data, keys, _, _, scope, plan = setup
+    table = read_csv(data, keys)
+    good = _vote(plan['cells'][0], 'KEEP')
+    wrong = dict(_vote(plan['cells'][1], 'SET', 'secret value'))
+    del wrong['evidence']
+    with pytest.raises(InputError) as caught:
+        reconcile(table, plan, _packet(plan, 'alex'), _packet(plan, 'lee', good, wrong))
+    assert str(caught.value) == ('second review packet: vote 2: object has missing or unexpected fields; '
+                                 'expected exactly: key, field, verdict, value, evidence')
+    with pytest.raises(InputError, match='scope entry 2: scope repeats a cell'):
+        freeze(table, keys, [scope[0], scope[0]])

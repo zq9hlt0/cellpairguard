@@ -7,7 +7,7 @@ import json
 import re
 from typing import Dict, Iterator, List, Optional, Tuple
 
-from .formats import InputError, Table
+from .formats import InputError, Table, naming
 
 
 Cell = Tuple[Tuple[str, ...], str]
@@ -17,7 +17,7 @@ _REVIEWER = re.compile(r'[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}\Z')
 
 def _object(value, fields):
     if not isinstance(value, dict) or set(value) != set(fields):
-        raise InputError('object has missing or unexpected fields')
+        raise InputError('object has missing or unexpected fields; expected exactly: ' + ', '.join(fields))
 
 
 def _items(value, *, nonempty=False):
@@ -67,15 +67,16 @@ def _id(plan_fields) -> str:
 def freeze(table: Table, keys: List[str], scope) -> dict:
     keys = key_columns(keys)
     cells = {}
-    for row in _items(scope, nonempty=True):
-        _object(row, ('key', 'field'))
-        cell = _cell(row, keys)
-        if cell in cells:
-            raise InputError('scope repeats a cell')
-        who, field = cell
-        if who not in table.by_key or field not in table.by_field:
-            raise InputError('scope refers to a missing CSV row or field')
-        cells[cell] = table.rows[table.by_key[who]][table.by_field[field]]
+    for number, row in enumerate(_items(scope, nonempty=True), 1):
+        with naming(f'scope entry {number}'):
+            _object(row, ('key', 'field'))
+            cell = _cell(row, keys)
+            if cell in cells:
+                raise InputError('scope repeats a cell')
+            who, field = cell
+            if who not in table.by_key or field not in table.by_field:
+                raise InputError('scope refers to a missing CSV row or field')
+            cells[cell] = table.rows[table.by_key[who]][table.by_field[field]]
     body = {'schema_version': 1, 'key_columns': keys, 'cells': [
         {'key': list(who), 'field': field, 'before': cells[(who, field)]}
         for who, field in sorted(cells)
@@ -126,32 +127,33 @@ def _votes(packet, plan_id, cells, keys):
         raise InputError('review packet belongs to a different plan')
     reviewer = _reviewer(packet['reviewer'])
     votes = {}
-    for row in _items(packet['votes']):
-        if not isinstance(row, dict):
-            raise InputError('vote must be an object')
-        verb = row.get('verdict')
-        fields = ('key', 'field', 'verdict')
-        if verb == 'SET':
-            fields += ('value', 'evidence')
-        elif verb in ('KEEP', 'UNSURE'):
+    for number, row in enumerate(_items(packet['votes']), 1):
+        with naming(f'vote {number}'):
+            if not isinstance(row, dict):
+                raise InputError('vote must be an object')
+            verb = row.get('verdict')
+            fields = ('key', 'field', 'verdict')
+            if verb == 'SET':
+                fields += ('value', 'evidence')
+            elif verb in ('KEEP', 'UNSURE'):
+                if 'evidence' in row:
+                    fields += ('evidence',)
+            else:
+                raise InputError('votes must use KEEP, SET, or UNSURE')
+            _object(row, fields)
             if 'evidence' in row:
-                fields += ('evidence',)
-        else:
-            raise InputError('votes must use KEEP, SET, or UNSURE')
-        _object(row, fields)
-        if 'evidence' in row:
-            _text(row['evidence'], nonempty=True)
-        cell = _cell(row, keys)
-        if cell not in cells:
-            raise InputError('review vote is outside the planned scope')
-        if cell in votes:
-            raise InputError('review packet has duplicate votes for a cell')
-        new = _text(row['value']) if verb == 'SET' else None
-        if new is not None and len(new) > csv.field_size_limit():
-            raise InputError('SET value exceeds the CSV cell size limit')
-        if verb == 'SET' and new == cells[cell]:
-            raise InputError('SET equals the frozen value; use KEEP instead')
-        votes[cell] = Vote(verb, new)
+                _text(row['evidence'], nonempty=True)
+            cell = _cell(row, keys)
+            if cell not in cells:
+                raise InputError('review vote is outside the planned scope')
+            if cell in votes:
+                raise InputError('review packet has duplicate votes for a cell')
+            new = _text(row['value']) if verb == 'SET' else None
+            if new is not None and len(new) > csv.field_size_limit():
+                raise InputError('SET value exceeds the CSV cell size limit')
+            if verb == 'SET' and new == cells[cell]:
+                raise InputError('SET equals the frozen value; use KEEP instead')
+            votes[cell] = Vote(verb, new)
     return reviewer, votes
 
 
@@ -161,10 +163,13 @@ class Reconciliation:
     updates: Dict[int, Dict[int, str]]
 
 
-def reconcile(table: Table, plan, review_a, review_b) -> Reconciliation:
+def reconcile(table: Table, plan, review_a, review_b,
+              names=('first review packet', 'second review packet')) -> Reconciliation:
     keys, cells = validate_plan(plan)
-    a_label, a = _votes(review_a, plan['plan_id'], cells, keys)
-    b_label, b = _votes(review_b, plan['plan_id'], cells, keys)
+    with naming(names[0]):
+        a_label, a = _votes(review_a, plan['plan_id'], cells, keys)
+    with naming(names[1]):
+        b_label, b = _votes(review_b, plan['plan_id'], cells, keys)
     if a_label.casefold() == b_label.casefold():
         raise InputError('review packets must have distinct reviewer labels')
     outcomes, updates = [], {}
