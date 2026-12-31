@@ -333,7 +333,8 @@ def test_readme_demo_exact_outcomes(tmp_path):
 @pytest.mark.parametrize('content, expected', [
     (b'{\n "a": 1,\n}', 'invalid JSON at line '),
     (b'\xff', 'not valid UTF-8'),
-    (b'[' * 100_000, 'nested too deeply'),
+    # Recursion limit or syntax error, depending on the Python and its stack size.
+    (b'[' * 100_000, 'bad.json: '),
     (b'1' * 10_000, 'bad.json: '),
     (None, 'file not found'),
 ])
@@ -350,8 +351,7 @@ def test_unreadable_review_names_the_file(setup, tmp_path, content, expected):
     assert proc.returncode == 2 and not proc.stdout
     assert str(bad) in proc.stderr and 'good.json' not in proc.stderr
     assert 'Traceback' not in proc.stderr
-    if content != b'1' * 10_000:
-        assert expected in proc.stderr
+    assert expected in proc.stderr
 
 
 def test_bad_vote_and_scope_errors_give_position_without_cell_values(setup):
